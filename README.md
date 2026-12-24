@@ -1,26 +1,29 @@
-﻿# ASP.NET Core MVC - Online Shopping System (Group 5)
+﻿# Online Shopping System (ASP.NET Core MVC)
 
-## Project Description
-An ASP.NET Core MVC web application for managing products, categories, shopping cart, and customer orders with MySQL database integration.
+An academic ASP.NET Core 8 MVC online shopping application featuring a local-first checkout workflow (Cash on Delivery and KHR QR Code), session-based Cart and Buy Now modes, cart thumbnails, and Favorites quick actions.
 
-## Group 5 Members
-1. **Sambath Soknov** (Team Lead, Database Setup & Shopping Cart)
-2. **Heng Kimhouy** (Category CRUD & MVC Architecture)
-3. **Mai Sreyvin** (Product CRUD & Image Upload)
-4. **Eng Sreynich** (Storefront, Search & Category Filtering)
-5. **Hoin Rei** (Checkout & Order Processing)
-6. **Phoeun Sreymouy** (Admin Dashboard & Order History)
+## Key Features
+- **Checkout & Payments:**
+  - **Cash on Delivery (COD):** Places orders directly and redirects to the order receipt/details view.
+  - **KHR QR Code:** Opens `Views/Orders/KhrQrPayment.cshtml` displaying `wwwroot/images/my-khqr.png`, with confirmation (`I have completed`) and automatic redirection to the receipt (`Orders/Details`).
+- **Cart & Buy Now:** Session-backed `Group5_Cart` and `Group5_BuyNow` modes with product image thumbnails in `Views/Cart/Index.cshtml`.
+- **Favorites:** Quick **Add to Cart**, **Buy Now**, and remove (`Toggle`) actions in `Views/Favorites/Index.cshtml`.
+- **Order Management:** Order history and status/payment updates for administrators.
 
-## Technologies Used
-- **Language:** C#
-- **Framework:** ASP.NET Core MVC (.NET 8.0)
-- **ORM:** Entity Framework Core 9.0
-- **Database:** MySQL (XAMPP)
-- **Frontend:** HTML5, CSS3, Bootstrap 5
+## Project Structure
+- `Controllers/CartController.cs` — Session cart management and `BuyNow` action.
+- `Controllers/OrdersController.cs` — Checkout, COD/KHR QR order creation, payment confirmation, and order details.
+- `Views/Cart/Index.cshtml` — Cart table with thumbnails, quantity updates, and checkout link.
+- `Views/Favorites/Index.cshtml` — Saved products grid with Add to Cart and Buy Now buttons.
+- `Views/Orders/Checkout.cshtml` — Checkout form with COD and KHR QR options.
+- `Views/Orders/KhrQrPayment.cshtml` — KHR QR payment screen and auto-receipt confirmation.
+- `Views/Orders/Details.cshtml` — Order receipt and payment status view.
+- `wwwroot/images/my-khqr.png` — Static KHR QR image.
 
-## Database & Project Setup Instructions
-1. Clone this repository to your local machine.
-2. Open **XAMPP Control Panel**, start **Apache** and **MySQL**, and create an empty database named `onlineshoppingdb` in phpMyAdmin.
-3. Open `appsettings.json` and update `ConnectionStrings:DefaultConnection` with your local MySQL credentials:
-   ```json
-   "DefaultConnection": "Server=localhost;Port=3306;Database=onlineshoppingdb;User=root;Password=;"
+## How to Run Locally
+1. Ensure the .NET 8 SDK and configured database are available.
+2. Open the solution in Visual Studio 2022 or run from the project root:
+   ```bash
+   dotnet restore
+   dotnet build
+   dotnet run
