@@ -1,7 +1,4 @@
-﻿using System.Globalization;
-using System.Security.Claims;
-using System.Security.Cryptography;
-using System.Text;
+﻿using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,25 +16,56 @@ public class OrdersController : Controller
     private const string BuyNowKey = "Group5_BuyNow";
     private const string CheckoutModeKey = "Group5_CheckoutMode";
 
+    private static readonly HashSet<string> AllowedOrderStatuses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Pending Payment",
+        "Confirmed",
+        "Processing",
+        "Shipped",
+        "Completed",
+        "Cancelled"
+    };
+
+    private static readonly HashSet<string> AllowedPaymentStatuses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Pending COD",
+        "Pending",
+        "Paid",
+        "Rejected"
+    };
+
     public OrdersController(AppDbContext context) => _context = context;
+
+    private string? GetCurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
     private bool IsCurrentUserAdmin() =>
         User.IsInRole("Admin") ||
         User.Claims.Any(c => (c.Type == ClaimTypes.Role || c.Type == "role") && c.Value == "Admin");
 
-    private List<CartItem> GetCart()
+    private bool CanAccessOrder(Order order, string? userId) =>
+        IsCurrentUserAdmin() || (!string.IsNullOrWhiteSpace(userId) && order.UserId == userId);
+
+    private static List<CartItem> DeserializeCart(string? json)
     {
-        var json = HttpContext.Session.GetString(CartKey);
-        return string.IsNullOrEmpty(json) ? new List<CartItem>() : JsonSerializer.Deserialize<List<CartItem>>(json)!;
+        if (string.IsNullOrWhiteSpace(json))
+            return new List<CartItem>();
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<CartItem>>(json) ?? new List<CartItem>();
+        }
+        catch (JsonException)
+        {
+            return new List<CartItem>();
+        }
     }
+
+    private List<CartItem> GetCart() => DeserializeCart(HttpContext.Session.GetString(CartKey));
 
     private List<CartItem> GetCheckoutItems(string? mode)
     {
         if (string.Equals(mode, "buynow", StringComparison.OrdinalIgnoreCase))
-        {
-            var json = HttpContext.Session.GetString(BuyNowKey);
-            return string.IsNullOrEmpty(json) ? new List<CartItem>() : JsonSerializer.Deserialize<List<CartItem>>(json)!;
-        }
+            return DeserializeCart(HttpContext.Session.GetString(BuyNowKey));
 
         return GetCart();
     }
@@ -54,7 +82,7 @@ public class OrdersController : Controller
 
     public async Task<IActionResult> Index()
     {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var userId = GetCurrentUserId();
         var isAdmin = IsCurrentUserAdmin();
 
         var query = _context.Orders
@@ -87,8 +115,8 @@ public class OrdersController : Controller
 
         if (order == null) return NotFound();
 
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!IsCurrentUserAdmin() && order.UserId != userId)
+        var userId = GetCurrentUserId();
+        if (!CanAccessOrder(order, userId))
             return Forbid();
 
         ViewBag.IsAdmin = IsCurrentUserAdmin();
@@ -101,15 +129,33 @@ public class OrdersController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateStatus(int id, string status, string? paymentStatus = null)
     {
+        if (!AllowedOrderStatuses.Contains(status))
+        {
+            TempData["Error"] = "Invalid order status.";
+            return RedirectToAction(nameof(Index));
+        }
+
         var order = await _context.Orders.FirstOrDefaultAsync(o => o.Id == id);
         if (order == null) return NotFound();
 
         order.Status = status;
+
         if (!string.IsNullOrWhiteSpace(paymentStatus))
+        {
+            if (!AllowedPaymentStatuses.Contains(paymentStatus))
+            {
+                TempData["Error"] = "Invalid payment status.";
+                return RedirectToAction(nameof(Index));
+            }
             order.PaymentStatus = paymentStatus;
+        }
+        else if (string.Equals(status, "Completed", StringComparison.OrdinalIgnoreCase))
+        {
+            order.PaymentStatus = "Paid";
+        }
 
         await _context.SaveChangesAsync();
-        TempData["Success"] = $"Order #{order.Id} updated to {order.Status}.";
+        TempData["Success"] = $"Order #{order.Id} updated to {order.Status} ({order.PaymentStatus}).";
         return RedirectToAction(nameof(Index));
     }
 
@@ -127,7 +173,7 @@ public class OrdersController : Controller
         ViewBag.Cart = items;
         ViewBag.Total = items.Sum(c => c.SubTotal);
         ViewBag.CheckoutMode = normalizedMode;
-        return View(new Order());
+        return View(new Order { PaymentMethod = "COD" });
     }
 
     [HttpPost]
@@ -138,7 +184,7 @@ public class OrdersController : Controller
         var items = GetCheckoutItems(normalizedMode);
         if (!items.Any()) return RedirectToAction("Index", "Shop");
 
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var userId = GetCurrentUserId();
         if (string.IsNullOrWhiteSpace(userId))
             return Challenge();
 
@@ -150,46 +196,84 @@ public class OrdersController : Controller
             return View(order);
         }
 
-        order.UserId = userId;
-        order.OrderDate = DateTime.Now;
-        order.TotalAmount = items.Sum(c => c.SubTotal);
-        order.PaymentMethod = string.IsNullOrWhiteSpace(order.PaymentMethod) ? "COD" : order.PaymentMethod;
+        var productIds = items.Select(i => i.ProductId).Distinct().ToList();
+        var products = await _context.Products
+            .Where(p => productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id);
 
-        foreach (var item in items)
+        var groupedItems = items
+            .GroupBy(i => i.ProductId)
+            .Select(g => new { ProductId = g.Key, Quantity = g.Sum(x => x.Quantity) })
+            .ToList();
+
+        foreach (var entry in groupedItems)
         {
-            order.OrderItems.Add(new OrderItem
+            if (!products.TryGetValue(entry.ProductId, out var product))
             {
-                ProductId = item.ProductId,
-                Quantity = item.Quantity,
-                UnitPrice = item.Price
-            });
+                TempData["Error"] = "One of the products in your cart no longer exists.";
+                return RedirectToAction("Index", "Shop");
+            }
 
-            var product = await _context.Products.FindAsync(item.ProductId);
-            if (product != null && product.StockQuantity >= item.Quantity)
-                product.StockQuantity -= item.Quantity;
+            if (product.StockQuantity < entry.Quantity)
+            {
+                TempData["Error"] = $"Insufficient stock for {product.Name} (available: {product.StockQuantity}).";
+                return RedirectToAction(nameof(Checkout), new { mode = normalizedMode });
+            }
         }
 
-        if (order.PaymentMethod == "ABA_KHQR")
+        var isKhrQr = string.Equals(order.PaymentMethod, "KHR_QR", StringComparison.OrdinalIgnoreCase);
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        try
         {
-            order.Status = "Pending Payment";
-            order.PaymentStatus = "Pending";
-        }
-        else
-        {
-            order.PaymentMethod = "COD";
-            order.Status = "Confirmed";
-            order.PaymentStatus = "Pending COD";
-        }
+            order.UserId = userId;
+            order.OrderDate = DateTime.Now;
+            order.PaymentMethod = isKhrQr ? "KHR_QR" : "COD";
 
-        _context.Orders.Add(order);
-        await _context.SaveChangesAsync();
+            decimal totalAmount = 0m;
+            foreach (var entry in groupedItems)
+            {
+                var product = products[entry.ProductId];
+                product.StockQuantity -= entry.Quantity;
+
+                order.OrderItems.Add(new OrderItem
+                {
+                    ProductId = product.Id,
+                    Quantity = entry.Quantity,
+                    UnitPrice = product.Price
+                });
+
+                totalAmount += product.Price * entry.Quantity;
+            }
+
+            order.TotalAmount = totalAmount;
+
+            if (isKhrQr)
+            {
+                order.Status = "Pending Payment";
+                order.PaymentStatus = "Pending";
+            }
+            else
+            {
+                order.Status = "Confirmed";
+                order.PaymentStatus = "Pending COD";
+            }
+
+            _context.Orders.Add(order);
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            TempData["Error"] = "Could not complete your order. Please try again.";
+            return RedirectToAction(nameof(Checkout), new { mode = normalizedMode });
+        }
 
         HttpContext.Session.SetString(CheckoutModeKey, normalizedMode);
 
-        if (order.PaymentMethod == "ABA_KHQR")
-        {
-            return RedirectToAction(nameof(PayWayCheckout), new { orderId = order.Id });
-        }
+        if (isKhrQr)
+            return RedirectToAction(nameof(KhrQrPayment), new { orderId = order.Id });
 
         ClearCheckoutSession(normalizedMode);
         TempData["Success"] = $"Order #{order.Id} placed with Cash on Delivery!";
@@ -197,118 +281,34 @@ public class OrdersController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> PayWayCheckout(
-        int orderId,
-        [FromServices] IConfiguration config,
-        [FromServices] IHttpClientFactory httpClientFactory)
+    public async Task<IActionResult> KhrQrPayment(int orderId)
     {
         var order = await _context.Orders.FirstOrDefaultAsync(o => o.Id == orderId);
         if (order == null) return NotFound();
 
-        var merchantId = (config["PayWay:MerchantId"] ?? "ec477539").Trim();
-        var publicKey = (config["PayWay:PublicKey"] ?? "").Trim();
-        var purchaseUrl = (config["PayWay:PurchaseUrl"]
-            ?? "https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase").Trim();
-        var currency = (config["PayWay:Currency"] ?? "USD").Trim().ToUpperInvariant();
+        if (!CanAccessOrder(order, GetCurrentUserId()))
+            return Forbid();
 
-        if (string.IsNullOrWhiteSpace(order.TransactionId) || order.TransactionId.Contains("_"))
-        {
-            order.TransactionId = $"G5{order.Id}{DateTime.UtcNow:MMddHHmmss}";
-            await _context.SaveChangesAsync();
-        }
-
-        var tranId = order.TransactionId;
-        var reqTime = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
-        var amount = currency == "KHR"
-            ? Math.Round(order.TotalAmount, 0, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture)
-            : order.TotalAmount.ToString("0.00", CultureInfo.InvariantCulture);
-
-        var paymentOption = "abapay_khqr";
-        var returnUrl = Url.Action(nameof(PayWayCallback), "Orders", new { orderId = order.Id }, Request.Scheme) ?? "";
-
-        var rawHash = $"{reqTime}{merchantId}{tranId}{amount}{paymentOption}";
-        var hash = ComputeHmacSha512(publicKey, rawHash);
-
-        string? qrImage = null;
-        string? qrString = null;
-        string? apiError = null;
-
-        try
-        {
-            var client = httpClientFactory.CreateClient();
-
-            using var content = new MultipartFormDataContent
-            {
-                { new StringContent(reqTime), "req_time" },
-                { new StringContent(merchantId), "merchant_id" },
-                { new StringContent(tranId), "tran_id" },
-                { new StringContent(amount), "amount" },
-                { new StringContent(paymentOption), "payment_option" },
-                { new StringContent(hash), "hash" }
-            };
-
-            var res = await client.PostAsync(purchaseUrl, content);
-            var json = await res.Content.ReadAsStringAsync();
-            using var doc = JsonDocument.Parse(json);
-
-            if (doc.RootElement.TryGetProperty("qrImage", out var qrEl))
-                qrImage = qrEl.GetString();
-
-            if (doc.RootElement.TryGetProperty("qrString", out var qrStrEl))
-                qrString = qrStrEl.GetString();
-
-            if (string.IsNullOrWhiteSpace(qrImage) && string.IsNullOrWhiteSpace(qrString) &&
-                doc.RootElement.TryGetProperty("status", out var st) &&
-                st.TryGetProperty("message", out var msg))
-            {
-                apiError = msg.GetString();
-            }
-        }
-        catch (Exception ex)
-        {
-            apiError = ex.Message;
-        }
-
-        ViewBag.QrImage = qrImage;
-        ViewBag.QrString = qrString;
-        ViewBag.ApiError = apiError;
-        ViewBag.TranId = tranId;
-        ViewBag.Amount = amount;
-        ViewBag.Currency = currency;
-        ViewBag.PurchaseUrl = purchaseUrl;
-        ViewBag.MerchantId = merchantId;
-        ViewBag.ReqTime = reqTime;
-        ViewBag.PaymentOption = paymentOption;
-        ViewBag.ReturnUrl = returnUrl;
-        ViewBag.Hash = hash;
+        if (string.Equals(order.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase))
+            return RedirectToAction(nameof(Details), new { id = order.Id });
 
         return View(order);
     }
 
-    [HttpGet]
-    public async Task<IActionResult> CheckPaymentStatus(int orderId)
-    {
-        var order = await _context.Orders
-            .AsNoTracking()
-            .FirstOrDefaultAsync(o => o.Id == orderId);
-
-        if (order == null) return NotFound();
-
-        var isPaid = string.Equals(order.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase);
-        return Json(new { isPaid, status = order.PaymentStatus });
-    }
-
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ConfirmSandboxPayment(int orderId, bool scannedConfirmed = false)
+    public async Task<IActionResult> ConfirmKhrPayment(int orderId, bool paidConfirmed = false)
     {
         var order = await _context.Orders.FirstOrDefaultAsync(o => o.Id == orderId);
         if (order == null) return NotFound();
 
-        if (!scannedConfirmed)
+        if (!CanAccessOrder(order, GetCurrentUserId()))
+            return Forbid();
+
+        if (!paidConfirmed)
         {
-            TempData["Error"] = "Please confirm that you have scanned/completed the KHQR payment first.";
-            return RedirectToAction(nameof(PayWayCheckout), new { orderId });
+            TempData["Error"] = "Please confirm that you have completed the KHR QR payment.";
+            return RedirectToAction(nameof(KhrQrPayment), new { orderId });
         }
 
         order.PaymentStatus = "Paid";
@@ -317,33 +317,8 @@ public class OrdersController : Controller
 
         var mode = HttpContext.Session.GetString(CheckoutModeKey);
         ClearCheckoutSession(mode);
-        TempData["Success"] = $"Order #{order.Id} verified and paid (Sandbox Demo).";
+
+        TempData["Success"] = $"Order #{order.Id} paid via KHR QR Code!";
         return RedirectToAction(nameof(Details), new { id = order.Id });
-    }
-
-    [HttpGet]
-    public async Task<IActionResult> PayWayCallback(int orderId, bool demo = false)
-    {
-        var order = await _context.Orders.FirstOrDefaultAsync(o => o.Id == orderId);
-        if (order == null) return NotFound();
-
-        if (demo)
-        {
-            order.PaymentStatus = "Paid";
-            order.Status = "Completed";
-            await _context.SaveChangesAsync();
-
-            var mode = HttpContext.Session.GetString(CheckoutModeKey);
-            ClearCheckoutSession(mode);
-            TempData["Success"] = $"Order #{order.Id} marked as Paid (Demo Sandbox Mode)!";
-        }
-
-        return RedirectToAction(nameof(Details), new { id = order.Id });
-    }
-
-    private static string ComputeHmacSha512(string key, string raw)
-    {
-        var bytes = HMACSHA512.HashData(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(raw));
-        return Convert.ToBase64String(bytes);
     }
 }

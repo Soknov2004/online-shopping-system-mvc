@@ -28,6 +28,7 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
+                            <th style="width: 84px;">Image</th>
                             <th>Product</th>
                             <th class="text-end">Price</th>
                             <th style="width: 190px;">Quantity</th>
@@ -38,7 +39,23 @@
                     <tbody>
                         @foreach (var item in Model)
                         {
+                            var rawImg = item.ImageUrl?.Trim();
+                            var imgSrc = string.IsNullOrWhiteSpace(rawImg)
+                            ? Url.Content("~/images/no-image.png")
+                            : (rawImg.StartsWith("/") || rawImg.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                            ? rawImg
+                            : Url.Content($"~/images/{rawImg}"));
+
                             <tr>
+                                <td>
+                                    <a asp-controller="Shop" asp-action="Details" asp-route-id="@item.ProductId">
+                                        <img src="@imgSrc"
+                                             alt="@item.ProductName"
+                                             class="rounded border bg-light"
+                                             style="width: 64px; height: 64px; object-fit: cover;"
+                                             onerror="this.onerror=null;this.src='@Url.Content("~/images/no-image.png")';" />
+                                    </a>
+                                </td>
                                 <td class="fw-semibold">
                                     <a asp-controller="Shop" asp-action="Details" asp-route-id="@item.ProductId"
                                        class="text-decoration-none text-dark">

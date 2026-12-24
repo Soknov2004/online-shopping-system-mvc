@@ -1,10 +1,11 @@
 ﻿@model IEnumerable<OnlineShoppingSystem.Models.Order>
 @{
     ViewData["Title"] = "Customer Orders";
+    bool isAdmin = ViewBag.IsAdmin is bool b && b;
 }
 
 <div class="my-4">
-    <h2 class="fw-bold mb-3">Customer Orders</h2>
+    <h2 class="fw-bold mb-3">@(isAdmin ? "Customer Orders (Admin)" : "My Orders")</h2>
 
     <div class="table-responsive">
         <table class="table table-hover align-middle">
@@ -12,10 +13,9 @@
                 <tr>
                     <th>Order #</th>
                     <th>Customer</th>
-                    <th>Email</th>
-                    <th>Phone</th>
                     <th>Date</th>
                     <th class="text-end">Total</th>
+                    <th>Method</th>
                     <th>Payment</th>
                     <th>Status</th>
                     <th>Action</th>
@@ -27,11 +27,13 @@
                     var isPaid = string.Equals(o.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase);
                     <tr>
                         <td>#@o.Id</td>
-                        <td>@o.CustomerName</td>
-                        <td>@o.CustomerEmail</td>
-                        <td>@o.CustomerPhone</td>
+                        <td>
+                            <div class="fw-semibold">@o.CustomerName</div>
+                            <div class="small text-muted">@o.CustomerPhone</div>
+                        </td>
                         <td>@o.OrderDate.ToString("yyyy-MM-dd HH:mm")</td>
-                        <td class="text-end">$@o.TotalAmount.ToString("N2")</td>
+                        <td class="text-end">$@o.TotalAmount.ToString("N2") USD</td>
+                        <td><span class="small">@o.PaymentMethod</span></td>
                         <td>
                             <span class="badge @(isPaid ? "bg-success" : "bg-secondary")">
                                 @o.PaymentStatus
@@ -43,9 +45,34 @@
                             </span>
                         </td>
                         <td>
-                            <a asp-action="Details" asp-route-id="@o.Id" class="btn btn-info btn-sm text-white">
-                                View Items
-                            </a>
+                            <div class="d-flex gap-2 align-items-center flex-wrap">
+                                <a asp-action="Details" asp-route-id="@o.Id" class="btn btn-info btn-sm text-white">
+                                    View Receipt
+                                </a>
+
+                                @if (isAdmin)
+                                {
+                                    <form asp-action="UpdateStatus" method="post" class="d-flex gap-1 align-items-center">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@o.Id" />
+                                        <select name="status" class="form-select form-select-sm" style="width: auto;">
+                                            <option value="Pending Verification" selected="@(o.Status == "Pending Verification")">Pending Verification</option>
+                                            <option value="Confirmed" selected="@(o.Status == "Confirmed")">Confirmed</option>
+                                            <option value="Processing" selected="@(o.Status == "Processing")">Processing</option>
+                                            <option value="Shipped" selected="@(o.Status == "Shipped")">Shipped</option>
+                                            <option value="Completed" selected="@(o.Status == "Completed")">Completed</option>
+                                            <option value="Cancelled" selected="@(o.Status == "Cancelled")">Cancelled</option>
+                                        </select>
+                                        <select name="paymentStatus" class="form-select form-select-sm" style="width: auto;">
+                                            <option value="Pending COD" selected="@(o.PaymentStatus == "Pending COD")">Pending COD</option>
+                                            <option value="Pending Verification" selected="@(o.PaymentStatus == "Pending Verification")">Pending Verification</option>
+                                            <option value="Paid" selected="@(o.PaymentStatus == "Paid")">Paid</option>
+                                            <option value="Rejected" selected="@(o.PaymentStatus == "Rejected")">Rejected</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-primary btn-sm">Update</button>
+                                    </form>
+                                }
+                            </div>
                         </td>
                     </tr>
                 }

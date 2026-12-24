@@ -11,6 +11,7 @@ public class CartController : Controller
 {
     private readonly AppDbContext _context;
     private const string CartKey = "Group5_Cart";
+    private const string BuyNowKey = "Group5_BuyNow";
 
     public CartController(AppDbContext context) => _context = context;
 
@@ -28,8 +29,11 @@ public class CartController : Controller
     public IActionResult Index() => View(GetCart());
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddToCart(int productId, int quantity = 1)
     {
+        if (quantity < 1) quantity = 1;
+
         var product = await _context.Products.FindAsync(productId);
         if (product == null || product.StockQuantity < quantity)
         {
@@ -57,6 +61,36 @@ public class CartController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BuyNow(int productId, int quantity = 1)
+    {
+        if (quantity < 1) quantity = 1;
+
+        var product = await _context.Products.FindAsync(productId);
+        if (product == null || product.StockQuantity < quantity)
+        {
+            TempData["Error"] = "Product is out of stock!";
+            return RedirectToAction("Index", "Favorites");
+        }
+
+        var buyNowItems = new List<CartItem>
+        {
+            new CartItem
+            {
+                ProductId = product.Id,
+                ProductName = product.Name,
+                Price = product.Price,
+                Quantity = quantity,
+                ImageUrl = product.ImageUrl
+            }
+        };
+
+        HttpContext.Session.SetString(BuyNowKey, JsonSerializer.Serialize(buyNowItems));
+        return RedirectToAction("Checkout", "Orders", new { mode = "buynow" });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public IActionResult UpdateQuantity(int productId, int quantity)
     {
         var cart = GetCart();
@@ -71,6 +105,7 @@ public class CartController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public IActionResult Remove(int productId)
     {
         var cart = GetCart();

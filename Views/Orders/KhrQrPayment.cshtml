@@ -1,0 +1,81 @@
+﻿@model OnlineShoppingSystem.Models.Order
+@{
+    ViewData["Title"] = $"Order #{Model.Id} — KHR QR Payment";
+    decimal khrRate = 4100m;
+    decimal totalKhr = Math.Round(Model.TotalAmount * khrRate, 0, MidpointRounding.AwayFromZero);
+}
+
+<div class="container my-4" style="max-width: 820px;">
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+        <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h4 class="fw-bold mb-0">Pay with KHR QR Code</h4>
+                <div class="text-muted small">
+                    Order #@Model.Id · Amount: <strong>៛@totalKhr.ToString("N0") KHR</strong> ($@Model.TotalAmount.ToString("N2") USD)
+                </div>
+            </div>
+            <span class="badge bg-primary px-3 py-2">KHR QR</span>
+        </div>
+
+        <div class="card-body p-4">
+            <div class="row g-4 align-items-center">
+                <div class="col-md-5 text-center">
+                    <div class="border rounded-3 p-3 bg-light">
+                        <img src="~/images/my-khqr.png"
+                             alt="KHR QR Code"
+                             class="img-fluid rounded"
+                             style="max-height: 290px;" />
+                        <div class="mt-2 small text-muted">Scan with ABA Mobile / Bakong (KHR)</div>
+                    </div>
+                </div>
+
+                <div class="col-md-7">
+                    <div class="fw-semibold mb-1">សូមស្កែន KHR QR Code ដើម្បីទូទាត់ ៛@totalKhr.ToString("N0") KHR</div>
+                    <div id="qrStatusAlert" class="alert alert-info py-2 px-3 small mb-3">
+                        Waiting for QR scan confirmation. Once confirmed, Receipt will open automatically.
+                    </div>
+
+                    <form id="confirmQrForm" asp-action="ConfirmKhrPayment" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="orderId" value="@Model.Id" />
+
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="paidConfirmed" name="paidConfirmed" value="true" required />
+                            <label class="form-check-label small" for="paidConfirmed">
+                                I have completed the KHR QR payment for Order #@Model.Id
+                            </label>
+                        </div>
+
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button type="submit" id="confirmQrBtn" class="btn btn-success flex-grow-1">
+                                I Have Paid → Auto Open Receipt
+                            </button>
+                            <a asp-action="Index" class="btn btn-outline-secondary">Orders</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const form = document.getElementById("confirmQrForm");
+            const checkbox = document.getElementById("paidConfirmed");
+            const statusAlert = document.getElementById("qrStatusAlert");
+            const btn = document.getElementById("confirmQrBtn");
+
+            // Auto-submit once user checks the confirmation box (optional instant flow)
+            checkbox.addEventListener("change", function () {
+                if (checkbox.checked) {
+                    statusAlert.className = "alert alert-success py-2 px-3 small mb-3";
+                    statusAlert.textContent = "Payment confirmed! Opening your receipt automatically...";
+                    btn.disabled = true;
+                    setTimeout(() => form.requestSubmit(), 600);
+                }
+            });
+        })();
+    </script>
+}
