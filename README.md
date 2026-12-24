@@ -29,9 +29,9 @@ An academic ASP.NET Core 8 MVC online shopping application featuring a local-fir
    dotnet run
 
 ## Members Group 5                                                                                                                                                              
-1.Sambath Soknov 
-2.Heng Kimhouy 
-3.Mai Sreyvin
-4.Eng Sreynich 
-5.Hoin Rei 
-6.Phoeun Sreymouy
+1. Sambath Soknov 
+2. Heng Kimhouy 
+3. Mai Sreyvin
+4. Eng Sreynich 
+5. Hoin Rei 
+6. Phoeun Sreymouy
