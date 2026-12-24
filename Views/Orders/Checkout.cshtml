@@ -1,0 +1,101 @@
+﻿@model OnlineShoppingSystem.Models.Order
+@{
+    ViewData["Title"] = "Checkout";
+    decimal total = ViewBag.Total is decimal d ? d : Model.TotalAmount;
+    string checkoutMode = ViewBag.CheckoutMode as string ?? "cart";
+    var items = ViewBag.Cart as List<OnlineShoppingSystem.Models.CartItem> ?? new List<OnlineShoppingSystem.Models.CartItem>();
+}
+
+<h2 class="fw-bold mb-4">Checkout</h2>
+
+<div class="row g-4">
+    <div class="col-md-7">
+        <div class="card border-0 shadow-sm rounded-3 p-4">
+            <form asp-action="Checkout" asp-route-mode="@checkoutMode" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="mode" value="@checkoutMode" />
+
+                <div class="mb-3">
+                    <label asp-for="CustomerName" class="form-label fw-semibold"></label>
+                    <input asp-for="CustomerName" class="form-control" />
+                    <span asp-validation-for="CustomerName" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="CustomerEmail" class="form-label fw-semibold"></label>
+                    <input asp-for="CustomerEmail" class="form-control" />
+                    <span asp-validation-for="CustomerEmail" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="CustomerPhone" class="form-label fw-semibold"></label>
+                    <input asp-for="CustomerPhone" class="form-control" />
+                    <span asp-validation-for="CustomerPhone" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="ShippingAddress" class="form-label fw-semibold"></label>
+                    <textarea asp-for="ShippingAddress" rows="3" class="form-control"></textarea>
+                    <span asp-validation-for="ShippingAddress" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Payment Method</label>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="card border p-3 h-100" style="cursor: pointer;">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" asp-for="PaymentMethod" value="COD" checked />
+                                    <span class="fw-bold d-block">
+                                        <i class="bi bi-truck text-success me-1"></i> Cash on Delivery (បង់តាមអ្នកដឹក)
+                                    </span>
+                                    <small class="text-muted">Pay cash directly to the rider upon delivery.</small>
+                                </div>
+                            </label>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="card border p-3 h-100" style="cursor: pointer;">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" asp-for="PaymentMethod" value="ABA_KHQR" />
+                                    <span class="fw-bold d-block">
+                                        <i class="bi bi-qr-code-scan text-primary me-1"></i> KHQR / ABA PayWay
+                                    </span>
+                                    <small class="text-muted">Scan KHQR with ABA Mobile or Bakong banking apps.</small>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                    <span asp-validation-for="PaymentMethod" class="text-danger small"></span>
+                </div>
+
+                <button type="submit" class="btn btn-success btn-lg px-4">
+                    Place Order ($@total.ToString("N2"))
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-md-5">
+        <div class="card border-0 shadow-sm rounded-3 p-4">
+            <h5 class="fw-bold mb-3">
+                Order Summary (@(checkoutMode == "buynow" ? "Buy Now" : "Cart"))
+            </h5>
+            @foreach (var item in items)
+            {
+                <div class="d-flex justify-content-between small mb-2">
+                    <span>@(string.IsNullOrWhiteSpace(item.ProductName) ? $"Product #{item.ProductId}" : item.ProductName) × @item.Quantity</span>
+                    <strong>$@item.SubTotal.ToString("N2")</strong>
+                </div>
+            }
+            <hr />
+            <div class="d-flex justify-content-between fw-bold fs-5">
+                <span>Total</span>
+                <span class="text-primary">$@total.ToString("N2")</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,80 @@
+﻿@model OnlineShoppingSystem.Models.Product
+@{
+    ViewData["Title"] = Model.Name;
+    var isOutOfStock = Model.StockQuantity <= 0;
+}
+
+<div class="my-4">
+    <div class="card border-0 shadow-sm rounded-3 p-4">
+        <div class="row g-4 align-items-center">
+            <div class="col-md-5 text-center bg-white rounded-3 p-3">
+                <img src="@(string.IsNullOrEmpty(Model.ImageUrl) ? "https://via.placeholder.com/400x400?text=No+Image" : Model.ImageUrl)"
+                     class="img-fluid" style="max-height: 360px; object-fit: contain;" alt="@Model.Name" />
+            </div>
+
+            <div class="col-md-7">
+                @if (Model.Category != null)
+                {
+                    <span class="badge bg-primary mb-2">@Model.Category.Name</span>
+                }
+
+                <h2 class="fw-bold mb-2">@Model.Name</h2>
+                <h4 class="text-primary fw-bold mb-3">$@Model.Price.ToString("N2")</h4>
+
+                @if (!string.IsNullOrWhiteSpace(Model.Description))
+                {
+                    <p class="text-muted mb-3">@Model.Description</p>
+                }
+
+                <div class="mb-4 small">
+                    <strong>Available Stock:</strong>
+                    <span class="fw-semibold @(isOutOfStock ? "text-danger" : "text-success")">
+                        @Model.StockQuantity
+                    </span>
+                </div>
+
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <input type="number" id="detailQty" value="1" min="1" max="@Math.Max(1, Model.StockQuantity)"
+                               class="form-control" style="width: 88px;" @(isOutOfStock ? "disabled" : "") />
+
+                        <form asp-controller="Cart" asp-action="AddToCart" method="post" class="d-inline"
+                              onsubmit="this.querySelector('input[name=quantity]').value = document.getElementById('detailQty').value;">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="productId" value="@Model.Id" />
+                            <input type="hidden" name="quantity" value="1" />
+                            <button type="submit" class="btn btn-primary px-4 text-nowrap" @(isOutOfStock ? "disabled" : "")>
+                                <i class="bi bi-cart-plus me-1"></i> Add to Cart
+                            </button>
+                        </form>
+
+                        <form asp-controller="Shop" asp-action="BuyNow" method="post" class="d-inline"
+                              onsubmit="this.querySelector('input[name=quantity]').value = document.getElementById('detailQty').value;">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="productId" value="@Model.Id" />
+                            <input type="hidden" name="quantity" value="1" />
+                            <button type="submit" class="btn btn-success px-4 text-nowrap" @(isOutOfStock ? "disabled" : "")>
+                                <i class="bi bi-lightning-fill me-1"></i> Buy Now
+                            </button>
+                        </form>
+                    </div>
+                }
+                else
+                {
+                    <a asp-controller="Account" asp-action="Login"
+                       asp-route-returnUrl="@($"{Context.Request.Path}{Context.Request.QueryString}")"
+                       class="btn btn-primary px-4 mb-3">
+                        <i class="bi bi-box-arrow-in-right me-1"></i> Login to Buy
+                    </a>
+                }
+
+                <div>
+                    <a asp-controller="Shop" asp-action="Index" class="btn btn-secondary btn-sm px-3">
+                        <i class="bi bi-arrow-left me-1"></i> Back to Shop
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

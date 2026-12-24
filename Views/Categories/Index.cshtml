@@ -1,0 +1,24 @@
+﻿@model IEnumerable<OnlineShoppingSystem.Models.Category>
+<div class="d-flex justify-content-between mb-3">
+    <h2>Product Categories</h2>
+    <a asp-action="Create" class="btn btn-primary">+ New Category</a>
+</div>
+<table class="table table-bordered table-striped">
+    <thead><tr><th>ID</th><th>Name</th><th>Description</th><th>Actions</th></tr></thead>
+    <tbody>
+        @foreach (var c in Model)
+        {
+            <tr>
+                <td>@c.Id</td>
+                <td>@c.Name</td>
+                <td>@c.Description</td>
+                <td>
+                    <a asp-action="Edit" asp-route-id="@c.Id" class="btn btn-warning btn-sm">Edit</a>
+                    <form asp-action="Delete" asp-route-id="@c.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this category?');">
+                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

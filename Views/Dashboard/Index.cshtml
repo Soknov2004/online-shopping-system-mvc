@@ -1,0 +1,18 @@
+﻿@model IEnumerable<OnlineShoppingSystem.Models.Order>
+<h2 class="mb-4">Admin Dashboard Overview</h2>
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card text-white bg-primary p-3"><h5>Total Products</h5><h2>@ViewBag.TotalProducts</h2></div></div>
+    <div class="col-md-3"><div class="card text-white bg-info p-3"><h5>Total Categories</h5><h2>@ViewBag.TotalCategories</h2></div></div>
+    <div class="col-md-3"><div class="card text-white bg-warning p-3"><h5>Total Orders</h5><h2>@ViewBag.TotalOrders</h2></div></div>
+    <div class="col-md-3"><div class="card text-white bg-success p-3"><h5>Total Revenue</h5><h2>$@(((decimal)ViewBag.TotalRevenue).ToString("N2"))</h2></div></div>
+</div>
+<h4>Recent Orders</h4>
+<table class="table table-bordered">
+    <thead><tr><th>Order #</th><th>Customer</th><th>Date</th><th>Total</th></tr></thead>
+    <tbody>
+        @foreach (var o in Model)
+        {
+            <tr><td>#@o.Id</td><td>@o.CustomerName</td><td>@o.OrderDate.ToString("yyyy-MM-dd HH:mm")</td><td>$@o.TotalAmount.ToString("N2")</td></tr>
+        }
+    </tbody>
+</table>

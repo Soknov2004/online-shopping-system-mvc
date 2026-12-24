@@ -1,0 +1,55 @@
+﻿@model IEnumerable<OnlineShoppingSystem.Models.Order>
+@{
+    ViewData["Title"] = "Customer Orders";
+}
+
+<div class="my-4">
+    <h2 class="fw-bold mb-3">Customer Orders</h2>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Order #</th>
+                    <th>Customer</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Date</th>
+                    <th class="text-end">Total</th>
+                    <th>Payment</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var o in Model)
+                {
+                    var isPaid = string.Equals(o.PaymentStatus, "Paid", StringComparison.OrdinalIgnoreCase);
+                    <tr>
+                        <td>#@o.Id</td>
+                        <td>@o.CustomerName</td>
+                        <td>@o.CustomerEmail</td>
+                        <td>@o.CustomerPhone</td>
+                        <td>@o.OrderDate.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td class="text-end">$@o.TotalAmount.ToString("N2")</td>
+                        <td>
+                            <span class="badge @(isPaid ? "bg-success" : "bg-secondary")">
+                                @o.PaymentStatus
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge @(o.Status == "Completed" ? "bg-success" : "bg-warning text-dark")">
+                                @o.Status
+                            </span>
+                        </td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@o.Id" class="btn btn-info btn-sm text-white">
+                                View Items
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

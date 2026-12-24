@@ -1,0 +1,235 @@
+﻿@model IEnumerable<OnlineShoppingSystem.Models.Product>
+@{
+    ViewData["Title"] = "Storefront";
+    var categories = ViewBag.Categories as List<OnlineShoppingSystem.Models.Category>;
+    int? currentCategory = ViewBag.CurrentCategory;
+    decimal maxPrice = ViewBag.MaxPrice ?? 5000;
+    string sortBy = ViewBag.SortBy ?? "";
+    int currentPage = ViewBag.CurrentPage ?? 1;
+    int totalPages = ViewBag.TotalPages ?? 1;
+    int totalItems = ViewBag.TotalItems ?? 0;
+    var favIds = ViewBag.FavoriteIds as List<int> ?? new List<int>();
+}
+
+<!-- ចំណងជើងទំព័រ & Sort Bar ខាងលើ -->
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Store</h2>
+        <p class="text-muted mb-0">Discover our latest products</p>
+    </div>
+    <div class="d-flex align-items-center gap-2 mt-2 mt-md-0">
+        <span class="text-muted small">Sort by:</span>
+        <form method="get" class="d-flex gap-2">
+            <input type="hidden" name="search" value="@ViewBag.CurrentSearch" />
+            <input type="hidden" name="categoryId" value="@currentCategory" />
+            <input type="hidden" name="maxPrice" value="@maxPrice" />
+            <select name="sortBy" class="form-select form-select-sm" onchange="this.form.submit()" style="width: 160px;">
+                <option value="" selected="@(sortBy == "")">Newest Arrivals</option>
+                <option value="price_asc" selected="@(sortBy == "price_asc")">Price: Low to High</option>
+                <option value="price_desc" selected="@(sortBy == "price_desc")">Price: High to Low</option>
+            </select>
+        </form>
+        <div class="btn-group btn-group-sm">
+            <button type="button" class="btn btn-primary"><i class="bi bi-grid-fill"></i></button>
+            <button type="button" class="btn btn-outline-secondary"><i class="bi bi-list"></i></button>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Sidebar Filter ខាងឆ្វេង -->
+    <div class="col-lg-3">
+        <div class="card border-0 shadow-sm rounded-3 p-3">
+            <h6 class="fw-bold mb-3">Categories</h6>
+            <div class="list-group list-group-flush mb-4">
+                <a asp-action="Index" asp-route-search="@ViewBag.CurrentSearch" asp-route-maxPrice="@maxPrice" asp-route-sortBy="@sortBy"
+                   class="list-group-item list-group-item-action border-0 rounded-2 mb-1 @(currentCategory == null ? "bg-primary bg-opacity-10 text-primary fw-semibold" : "text-secondary")">
+                    <i class="bi bi-grid me-2"></i> All Products
+                </a>
+                @if (categories != null)
+                {
+                    foreach (var c in categories)
+                    {
+                        <a asp-action="Index" asp-route-categoryId="@c.Id" asp-route-search="@ViewBag.CurrentSearch" asp-route-maxPrice="@maxPrice" asp-route-sortBy="@sortBy"
+                           class="list-group-item list-group-item-action border-0 rounded-2 mb-1 @(currentCategory == c.Id ? "bg-primary bg-opacity-10 text-primary fw-semibold" : "text-secondary")">
+                            <i class="bi bi-tag me-2"></i> @c.Name
+                        </a>
+                    }
+                }
+            </div>
+
+            <hr class="text-muted opacity-25" />
+
+            <!-- Price Filter -->
+            <form method="get">
+                <input type="hidden" name="categoryId" value="@currentCategory" />
+                <input type="hidden" name="search" value="@ViewBag.CurrentSearch" />
+                <input type="hidden" name="sortBy" value="@sortBy" />
+                <h6 class="fw-bold mb-2">Filter by Price</h6>
+                <input type="range" class="form-range" name="maxPrice" min="10" max="5000" step="10" value="@maxPrice"
+                       oninput="document.getElementById('priceLabel').innerText = '$' + this.value" />
+                <div class="d-flex justify-content-between small text-muted mb-3">
+                    <span>$0</span>
+                    <span id="priceLabel" class="fw-bold text-primary">$@maxPrice</span>
+                </div>
+                <button type="submit" class="btn btn-outline-primary btn-sm w-100">Apply Price Filter</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Product Grid ខាងស្តាំ (4 ជួរឈរ) -->
+    <div class="col-lg-9">
+        @if (!Model.Any())
+        {
+            <div class="card border-0 shadow-sm p-5 text-center">
+                <h5 class="text-muted">No products found matching your criteria.</h5>
+                <a asp-action="Index" class="btn btn-primary btn-sm mt-2 mx-auto" style="width: 150px;">Reset Filters</a>
+            </div>
+        }
+        else
+        {
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-md-4 g-3">
+                @foreach (var item in Model)
+                {
+                    var isFav = favIds.Contains(item.Id);
+                    var isOutOfStock = item.StockQuantity <= 0;
+                    <div class="col">
+                        <div class="card h-100 border-0 shadow-sm rounded-3 product-card">
+                            <div class="position-relative p-3 text-center bg-white rounded-top-3">
+                                <span class="badge bg-primary position-absolute top-0 start-0 m-2" style="font-size: 0.7rem;">
+                                    @(item.StockQuantity > 0 ? "NEW" : "SOLD OUT")
+                                </span>
+
+                                @if (User.Identity?.IsAuthenticated == true)
+                                {
+                                    <a href="javascript:void(0)"
+                                       onclick="toggleFavorite(this, @item.Id)"
+                                       class="@(isFav ? "text-danger" : "text-muted") position-absolute top-0 end-0 m-2 fav-btn"
+                                       title="@(isFav ? "Remove from Favorites" : "Add to Favorites")">
+                                        <i class="bi @(isFav ? "bi-heart-fill text-danger" : "bi-heart")"></i>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <a asp-controller="Account" asp-action="Login"
+                                       asp-route-returnUrl="@($"{Context.Request.Path}{Context.Request.QueryString}")"
+                                       class="text-muted position-absolute top-0 end-0 m-2"
+                                       title="Login to favorite">
+                                        <i class="bi bi-heart"></i>
+                                    </a>
+                                }
+
+                                <a asp-action="Details" asp-route-id="@item.Id">
+                                    <img src="@(string.IsNullOrEmpty(item.ImageUrl) ? "https://via.placeholder.com/200x200?text=No+Image" : item.ImageUrl)"
+                                         class="img-fluid" style="height: 150px; object-fit: contain;" alt="@item.Name" />
+                                </a>
+                            </div>
+                            <div class="card-body d-flex flex-column pt-2">
+                                <small class="text-muted mb-1">@item.Category?.Name</small>
+                                <a asp-action="Details" asp-route-id="@item.Id" class="text-decoration-none text-dark fw-semibold mb-1 text-truncate" title="@item.Name">
+                                    @item.Name
+                                </a>
+                                <div class="text-warning small mb-2">
+                                    <i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-half"></i>
+                                    <span class="text-muted ms-1">(@item.StockQuantity left)</span>
+                                </div>
+                                <h5 class="fw-bold text-dark mb-3">$@item.Price.ToString("N2")</h5>
+
+                                @if (User.Identity?.IsAuthenticated == true)
+                                {
+                                    <div class="d-flex gap-2 mt-auto">
+                                        <form asp-controller="Cart" asp-action="AddToCart" method="post" class="flex-fill">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="productId" value="@item.Id" />
+                                            <button type="submit" class="btn btn-light text-primary fw-semibold border w-100 btn-sm py-2 text-nowrap add-cart-btn"
+                                                    @(isOutOfStock ? "disabled" : "")>
+                                                <i class="bi bi-cart-plus me-1"></i> Add
+                                            </button>
+                                        </form>
+
+                                        <form asp-controller="Shop" asp-action="BuyNow" method="post" class="flex-fill">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="productId" value="@item.Id" />
+                                            <button type="submit" class="btn btn-primary fw-semibold w-100 btn-sm py-2 text-nowrap"
+                                                    @(isOutOfStock ? "disabled" : "")>
+                                                Buy Now
+                                            </button>
+                                        </form>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <a asp-controller="Account" asp-action="Login"
+                                       asp-route-returnUrl="@($"{Context.Request.Path}{Context.Request.QueryString}")"
+                                       class="btn btn-outline-primary fw-semibold w-100 btn-sm py-2 mt-auto">
+                                        <i class="bi bi-box-arrow-in-right me-1"></i> Login to Buy
+                                    </a>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <!-- Pagination ខាងក្រោម -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center mt-4 pt-2">
+                <small class="text-muted">Showing @Model.Count() of @totalItems products</small>
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        @for (int i = 1; i <= totalPages; i++)
+                        {
+                            <li class="page-item @(i == currentPage ? "active" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-page="@i"
+                                   asp-route-categoryId="@currentCategory" asp-route-search="@ViewBag.CurrentSearch"
+                                   asp-route-maxPrice="@maxPrice" asp-route-sortBy="@sortBy">@i</a>
+                            </li>
+                        }
+                    </ul>
+                </nav>
+            </div>
+        }
+    </div>
+</div>
+
+<form id="favTokenForm" class="d-none">
+    @Html.AntiForgeryToken()
+</form>
+
+@section Scripts {
+    <script>
+        async function toggleFavorite(el, productId) {
+            const tokenInput = document.querySelector('#favTokenForm input[name="__RequestVerificationToken"]');
+            const token = tokenInput ? tokenInput.value : '';
+
+            const res = await fetch(`/Favorites/Toggle?productId=${productId}`, {
+                method: 'POST',
+                headers: {
+                    'RequestVerificationToken': token
+                },
+                body: new URLSearchParams({ '__RequestVerificationToken': token })
+            });
+
+            if (res.status === 401) {
+                window.location.href = '/Account/Login';
+                return;
+            }
+
+            const data = await res.json();
+            const icon = el.querySelector('i');
+            if (!icon) return;
+
+            if (data.isFavorite) {
+                icon.className = 'bi bi-heart-fill text-danger';
+                el.className = 'text-danger position-absolute top-0 end-0 m-2 fav-btn';
+                el.title = 'Remove from Favorites';
+            } else {
+                icon.className = 'bi bi-heart';
+                el.className = 'text-muted position-absolute top-0 end-0 m-2 fav-btn';
+                el.title = 'Add to Favorites';
+            }
+
+            const badge = document.getElementById('favCountBadge');
+            if (badge) badge.textContent = data.count;
+        }
+    </script>
+}

@@ -1,0 +1,26 @@
+﻿@model IEnumerable<OnlineShoppingSystem.Models.Product>
+<div class="d-flex justify-content-between mb-3">
+    <h2>Manage Products</h2>
+    <a asp-action="Create" class="btn btn-primary">+ New Product</a>
+</div>
+<table class="table table-bordered align-middle">
+    <thead><tr><th>Image</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead>
+    <tbody>
+        @foreach (var p in Model)
+        {
+            <tr>
+                <td><img src="@(p.ImageUrl ?? "https://via.placeholder.com/60")" width="60" height="60" style="object-fit:cover;" class="rounded" /></td>
+                <td>@p.Name</td>
+                <td>@p.Category?.Name</td>
+                <td>$@p.Price.ToString("N2")</td>
+                <td>@p.StockQuantity</td>
+                <td>
+                    <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-warning btn-sm">Edit</a>
+                    <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this product?');">
+                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

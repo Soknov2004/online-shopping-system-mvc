@@ -1,0 +1,95 @@
+﻿@model OnlineShoppingSystem.Models.Order
+@{
+    ViewData["Title"] = $"Order #{Model.Id} Receipt";
+    var isPaid = ViewBag.IsPaid is bool b && b;
+    var isCodPending = string.Equals(Model.PaymentMethod, "COD", StringComparison.OrdinalIgnoreCase);
+    var canShowReceipt = isPaid || isCodPending;
+}
+
+<div class="my-4">
+    @if (!canShowReceipt)
+    {
+        <div class="card border-0 shadow-sm p-4 text-center">
+            <h4 class="fw-bold mb-2">Order #@Model.Id — Waiting for Payment</h4>
+            <p class="text-muted mb-3">
+                Payment Status: <strong>@Model.PaymentStatus</strong> · Order Status: <strong>@Model.Status</strong>
+            </p>
+            <div class="alert alert-warning text-start">
+                Please scan the KHQR code and confirm payment on the checkout page before viewing the receipt.
+            </div>
+            <a asp-action="PayWayCheckout" asp-route-orderId="@Model.Id" class="btn btn-primary">
+                Go to KHQR Checkout
+            </a>
+        </div>
+    }
+    else
+    {
+        <div class="card border-0 shadow-sm p-4">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                <div>
+                    <h3 class="fw-bold mb-1">Order #@Model.Id Receipt</h3>
+                    <div class="text-muted small">
+                        Payment Method: <strong>@Model.PaymentMethod</strong> ·
+                        Payment Status: <strong>@Model.PaymentStatus</strong> ·
+                        Status: <strong>@Model.Status</strong>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-outline-secondary btn-sm d-print-none" onclick="window.print()">
+                    Print Receipt
+                </button>
+            </div>
+
+            <div class="border rounded p-3 mb-4 small">
+                <div>
+                    <strong>Customer:</strong> @Model.CustomerName
+                    @if (!string.IsNullOrWhiteSpace(Model.CustomerEmail))
+                    {
+                        <span> | <strong>Email:</strong> @Model.CustomerEmail</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.CustomerPhone))
+                    {
+                        <span> | <strong>Phone:</strong> @Model.CustomerPhone</span>
+                    }
+                </div>
+                <div class="mt-1"><strong>Shipping Address:</strong> @Model.ShippingAddress</div>
+                <div class="mt-1"><strong>Order Date:</strong> @Model.OrderDate.ToString("yyyy-MM-dd HH:mm")</div>
+                @if (!string.IsNullOrWhiteSpace(Model.TransactionId))
+                {
+                    <div class="mt-1"><strong>Transaction ID:</strong> <code>@Model.TransactionId</code></div>
+                }
+            </div>
+
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th class="text-end">Unit Price</th>
+                            <th class="text-end">Quantity</th>
+                            <th class="text-end">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.OrderItems)
+                        {
+                            <tr>
+                                <td>@(item.Product?.Name ?? $"Product #{item.ProductId}")</td>
+                                <td class="text-end">$@item.UnitPrice.ToString("N2")</td>
+                                <td class="text-end">@item.Quantity</td>
+                                <td class="text-end">$@((item.UnitPrice * item.Quantity).ToString("N2"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="text-end mt-3">
+                <h5 class="fw-bold text-success mb-0">Total Paid: $@Model.TotalAmount.ToString("N2")</h5>
+            </div>
+        </div>
+
+        <div class="mt-3 d-print-none">
+            <a asp-action="Index" class="btn btn-secondary">Back to Orders</a>
+        </div>
+    }
+</div>

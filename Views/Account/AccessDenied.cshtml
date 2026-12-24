@@ -1,0 +1,9 @@
+﻿@{
+    ViewData["Title"] = "Access Denied";
+}
+
+<div class="alert alert-danger shadow-sm p-4 rounded-3 my-4">
+    <h3 class="fw-bold"><i class="bi bi-shield-lock-fill me-2"></i>Access Denied</h3>
+    <p class="mb-3">You do not have permission to access this resource. Only <strong>Admin</strong> users can manage categories, products, and dashboard reports.</p>
+    <a asp-controller="Shop" asp-action="Index" class="btn btn-primary btn-sm">Back to Storefront</a>
+</div>

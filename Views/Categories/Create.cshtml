@@ -1,0 +1,19 @@
+﻿@* Create.cshtml (សម្រាប់ Edit.cshtml សូមប្តូរ asp-action="Edit" និងបន្ថែម <input type="hidden" asp-for="Id" />) *@
+@model OnlineShoppingSystem.Models.Category
+<h2>Category Form</h2>
+<form asp-action="Create" method="post" style="max-width: 500px;">
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control"></textarea>
+    </div>
+    <button type="submit" class="btn btn-success">Save</button>
+    <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+</form>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
